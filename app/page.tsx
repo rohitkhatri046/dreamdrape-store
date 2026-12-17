@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ShoppingBag, Menu, Heart, ArrowRight, Camera, MessageCircle } from "lucide-react";
 
-const products: Array<{id:number;name:string;category:string;price:number;oldPrice?:number;image:string;tag:string}> = [];
+type StoreProduct={id:string;name:string;regular_price:number;sale_price:number|null;image_url:string|null;category_id:string|null};
 
 function money(value: number) {
   return `Rs. ${value.toLocaleString("en-PK")}`;
@@ -14,9 +14,16 @@ export default function Home() {
   const [cartCount, setCartCount] = useState(0);
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-  const featured = useMemo(() => products, []);
+  const [products,setProducts]=useState<StoreProduct[]>([]);
+  useEffect(()=>{fetch("/api/supabase-products",{cache:"no-store"}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows))setProducts(rows)}).catch(()=>setProducts([]))},[]);
+  const featured = useMemo(() => products, [products]);
 
-  const addToCart = (id: number) => {
+  const addToCart = (product: StoreProduct) => {
+    const cart=JSON.parse(localStorage.getItem("dreamdrape_cart")||"[]") as Array<{id:string;name:string;price:number;image:string;qty:number}>;
+    const existing=cart.find(item=>item.id===product.id);
+    if(existing) existing.qty+=1;
+    else cart.push({id:product.id,name:product.name,price:Number(product.sale_price||product.regular_price),image:product.image_url||"",qty:1});
+    localStorage.setItem("dreamdrape_cart",JSON.stringify(cart));
     setCartCount((count) => count + 1);
   };
 
@@ -63,12 +70,12 @@ export default function Home() {
           {featured.map((product) => (
             <article className="product-card" key={product.id}>
               <div className="product-image">
-                <img src={product.image} alt={product.name}/>
-                <span>{product.tag}</span>
+                {product.image_url?<img src={product.image_url} alt={product.name}/>:<div className="no-image">No image</div>}
+                <span>New</span>
                 <button className="heart" aria-label="Add to wishlist"><Heart size={18}/></button>
-                <button className="quick-add" onClick={() => addToCart(product.id)}>Quick add</button>
+                <button className="quick-add" onClick={() => addToCart(product)}>Quick add</button>
               </div>
-              <div className="product-info"><p>{product.category}</p><h3>{product.name}</h3><div><strong>{money(product.price)}</strong>{product.oldPrice && <del>{money(product.oldPrice)}</del>}</div></div>
+              <div className="product-info"><p>Featured</p><h3><a href={`/product/${product.id}`}>{product.name}</a></h3><div><strong>{money(Number(product.sale_price||product.regular_price))}</strong>{product.sale_price&&<del>{money(product.regular_price)}</del>}</div></div>
             </article>
           ))}
         </div>
