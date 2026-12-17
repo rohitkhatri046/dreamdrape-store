@@ -10,6 +10,9 @@ export async function POST(request: Request) {
   const supabase=createClient(url,key);
   const {data,error}=await supabase.rpc("create_public_order",{
     p_total:Number(body.total||0),
+    p_name:String(body.customer||""),
+    p_phone:String(body.phone||""),
+    p_email:String(body.email||""),
     p_address:String(body.address||""),
     p_city:String(body.city||""),
     p_postal:String(body.postal||""),

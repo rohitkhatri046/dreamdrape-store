@@ -12,6 +12,8 @@ export default function Admin(){
  const [orders,setOrders]=useState(initialOrders);
  const [coupons,setCoupons]=useState<string[][]>([]);
  const [lowStock,setLowStock]=useState<Array<{name:string;stock:number}>>([]);
+ const [totalRevenue,setTotalRevenue]=useState(0);
+ const [pendingOrders,setPendingOrders]=useState(0);
  const LOW_STOCK_THRESHOLD=5;
  const nav: Array<[typeof LayoutDashboard,string]>=[[LayoutDashboard,"Overview"],[Package,"Products"],[ShoppingCart,"Orders"],[Users,"Customers"],[TicketPercent,"Coupons"],[Settings,"Settings"]];
 
@@ -24,13 +26,21 @@ export default function Admin(){
    if(!admin){await client.auth.signOut();location.href="/admin/login";return;}
    const {data:inventory}=await client.from("products").select("name,stock").lte("stock",LOW_STOCK_THRESHOLD).order("stock",{ascending:true});
    setLowStock((inventory||[]).map(item=>({name:item.name,stock:Number(item.stock)})));
+   const {data:orderRows}=await client.from("orders").select("order_number,total,status,created_at,customer_id,customers(full_name,phone,email)").order("created_at",{ascending:false});
+   const mapped=(orderRows||[]).map((order:any)=>{
+    const customer=Array.isArray(order.customers)?order.customers[0]:order.customers;
+    return [order.order_number,String(customer?.full_name||"Customer"),`Rs. ${Number(order.total||0).toLocaleString("en-PK")}`,order.status||"Pending",new Date(order.created_at).toLocaleDateString("en-PK")];
+   });
+   setOrders(mapped);
+   setTotalRevenue((orderRows||[]).reduce((sum:number,order:any)=>sum+Number(order.total||0),0));
+   setPendingOrders((orderRows||[]).filter((order:any)=>order.status==="Pending").length);
    setAuthorized(true);
   });
  },[]);
 
  if(!authorized) return <main className="login"><div className="auth-success"><h1>Checking administrator access...</h1></div></main>;
 
- const overview=<><section className="metrics">{[["Total revenue","Rs. 0","0%"],["Total orders","0","0%"],["Pending","0","No pending orders"],["Low stock",String(lowStock.length),"Threshold: "+LOW_STOCK_THRESHOLD+" or fewer"]].map(x=><div key={x[0]}><p>{x[0]}</p><h2>{x[1]}</h2><small>{x[2]}</small></div>)}</section>
+ const overview=<><section className="metrics">{[["Total revenue","Rs. "+totalRevenue.toLocaleString("en-PK"),orders.length?"Live":"0%"],["Total orders",String(orders.length),orders.length?"Live":"0%"],["Pending",String(pendingOrders),"Needs attention"],["Low stock",String(lowStock.length),"Threshold: "+LOW_STOCK_THRESHOLD+" or fewer"]].map(x=><div key={x[0]}><p>{x[0]}</p><h2>{x[1]}</h2><small>{x[2]}</small></div>)}</section>
  <section className="analytics"><div className="chart-card"><div className="card-heading"><div><p>REVENUE</p><h3>Monthly sales</h3></div><select><option>Last 6 months</option></select></div><div className="chart"><div style={{height:"42%"}}/><div style={{height:"58%"}}/><div style={{height:"52%"}}/><div style={{height:"76%"}}/><div style={{height:"68%"}}/><div style={{height:"92%"}}/></div><div className="chart-labels"><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div></div>
  <div className="stock-card"><p>INVENTORY</p><h3>Low stock alerts</h3>{lowStock.length===0?<p>No low-stock products.</p>:lowStock.map(item=><div key={item.name}><span>{item.name}</span><b>{item.stock} left</b></div>)}</div></section>
  <section className="recent"><div className="card-heading"><div><p>ORDERS</p><h3>Recent orders</h3></div><button onClick={()=>setSide("Orders")}>View all</button></div><OrderTable orders={orders.slice(0,4)} onStatus={(i,v)=>setOrders(old=>old.map((o,n)=>n===i?[o[0],o[1],o[2],v,o[4]]:o))}/></section></>;

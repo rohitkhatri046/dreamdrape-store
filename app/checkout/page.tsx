@@ -15,7 +15,7 @@ export default function Checkout(){
   e.preventDefault(); if(!items.length||submitting)return;
   setSubmitting(true);
   const form=new FormData(e.currentTarget);
-  const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer:String(form.get("name")),phone:String(form.get("phone")),total:subtotal+delivery,address:String(form.get("address")),city:String(form.get("city")),postal:String(form.get("postal")),notes:String(form.get("notes"))})});
+  const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer:String(form.get("name")),phone:String(form.get("phone")),email:String(form.get("email")),total:subtotal+delivery,address:String(form.get("address")),city:String(form.get("city")),postal:String(form.get("postal")),notes:String(form.get("notes"))})});
   if(response.ok){const order=await response.json();setOrderId(order.id||`DD-${Date.now().toString().slice(-6)}`);localStorage.removeItem("dreamdrape_cart");setPlaced(true)}
   setSubmitting(false);
  }
