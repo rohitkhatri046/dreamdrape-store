@@ -14,6 +14,7 @@ export default function Admin(){
  const [lowStock,setLowStock]=useState<Array<{name:string;stock:number}>>([]);
  const [totalRevenue,setTotalRevenue]=useState(0);
  const [pendingOrders,setPendingOrders]=useState(0);
+ const [customerRows,setCustomerRows]=useState<Array<{id:string;name:string;phone:string;email:string}>>([]);
  const LOW_STOCK_THRESHOLD=5;
  const nav: Array<[typeof LayoutDashboard,string]>=[[LayoutDashboard,"Overview"],[Package,"Products"],[ShoppingCart,"Orders"],[Users,"Customers"],[TicketPercent,"Coupons"],[Settings,"Settings"]];
 
@@ -26,10 +27,14 @@ export default function Admin(){
    if(!admin){await client.auth.signOut();location.href="/admin/login";return;}
    const {data:inventory}=await client.from("products").select("name,stock").lte("stock",LOW_STOCK_THRESHOLD).order("stock",{ascending:true});
    setLowStock((inventory||[]).map(item=>({name:item.name,stock:Number(item.stock)})));
-   const {data:orderRows}=await client.from("orders").select("order_number,total,status,created_at,customer_id,customers(full_name,phone,email)").order("created_at",{ascending:false});
+   const {data:orderRows}=await client.from("orders").select("order_number,total,status,created_at,customer_id").order("created_at",{ascending:false});
+   const {data:customerData}=await client.from("customers").select("id,full_name,phone,email");
+   const customers=(customerData||[]).map((customer:any)=>({id:customer.id,name:String(customer.full_name||"Customer"),phone:String(customer.phone||"—"),email:String(customer.email||"—")}));
+   setCustomerRows(customers);
+   const customerById=new Map(customers.map(customer=>[customer.id,customer]));
    const mapped=(orderRows||[]).map((order:any)=>{
-    const customer=Array.isArray(order.customers)?order.customers[0]:order.customers;
-    return [order.order_number,String(customer?.full_name||"Customer"),`Rs. ${Number(order.total||0).toLocaleString("en-PK")}`,order.status||"Pending",new Date(order.created_at).toLocaleDateString("en-PK")];
+    const customer=customerById.get(order.customer_id);
+    return [order.order_number,String(customer?.name||"Customer"),`Rs. ${Number(order.total||0).toLocaleString("en-PK")}`,order.status||"Pending",new Date(order.created_at).toLocaleDateString("en-PK")];
    });
    setOrders(mapped);
    setTotalRevenue((orderRows||[]).reduce((sum:number,order:any)=>sum+Number(order.total||0),0));
@@ -40,18 +45,24 @@ export default function Admin(){
 
  if(!authorized) return <main className="login"><div className="auth-success"><h1>Checking administrator access...</h1></div></main>;
 
+ function updateOrderStatus(index:number,status:string){
+  const orderNumber=orders[index]?.[0];
+  setOrders(old=>old.map((order,i)=>i===index?[order[0],order[1],order[2],status,order[4]]:order));
+  if(supabase&&orderNumber) supabase.from("orders").update({status}).eq("order_number",orderNumber);
+ }
+
  const overview=<><section className="metrics">{[["Total revenue","Rs. "+totalRevenue.toLocaleString("en-PK"),orders.length?"Live":"0%"],["Total orders",String(orders.length),orders.length?"Live":"0%"],["Pending",String(pendingOrders),"Needs attention"],["Low stock",String(lowStock.length),"Threshold: "+LOW_STOCK_THRESHOLD+" or fewer"]].map(x=><div key={x[0]}><p>{x[0]}</p><h2>{x[1]}</h2><small>{x[2]}</small></div>)}</section>
  <section className="analytics"><div className="chart-card"><div className="card-heading"><div><p>REVENUE</p><h3>Monthly sales</h3></div><select><option>Last 6 months</option></select></div><div className="chart"><div style={{height:"42%"}}/><div style={{height:"58%"}}/><div style={{height:"52%"}}/><div style={{height:"76%"}}/><div style={{height:"68%"}}/><div style={{height:"92%"}}/></div><div className="chart-labels"><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div></div>
  <div className="stock-card"><p>INVENTORY</p><h3>Low stock alerts</h3>{lowStock.length===0?<p>No low-stock products.</p>:lowStock.map(item=><div key={item.name}><span>{item.name}</span><b>{item.stock} left</b></div>)}</div></section>
- <section className="recent"><div className="card-heading"><div><p>ORDERS</p><h3>Recent orders</h3></div><button onClick={()=>setSide("Orders")}>View all</button></div><OrderTable orders={orders.slice(0,4)} onStatus={(i,v)=>setOrders(old=>old.map((o,n)=>n===i?[o[0],o[1],o[2],v,o[4]]:o))}/></section></>;
+ <section className="recent"><div className="card-heading"><div><p>ORDERS</p><h3>Recent orders</h3></div><button onClick={()=>setSide("Orders")}>View all</button></div><OrderTable orders={orders.slice(0,4)} onStatus={updateOrderStatus}/></section></>;
 
  return <div className="admin">
   <aside><a className="wordmark" href="/">DREAMDRAPE<span>PK</span></a><nav>{nav.map(([Icon,label])=>{const I=Icon as typeof LayoutDashboard;return <button className={side===label?"active":""} onClick={()=>setSide(label)} key={label}><I size={18}/>{label}</button>})}</nav><small>Admin workspace</small></aside>
   <main><header><div><p>MONDAY, 18 DECEMBER</p><h1>{side}</h1></div><div><div className="admin-search"><Search size={16}/><input placeholder="Search"/></div><button className="bell"><Bell size={19}/></button><div className="avatar">DA</div></div></header>
   {side==="Overview"&&overview}
   {side==="Products"&&<ProductManager/>}
-  {side==="Orders"&&<section className="recent"><div className="card-heading"><div><p>ORDER MANAGEMENT</p><h3>All orders</h3></div><button onClick={()=>downloadCSV(orders)}>Export CSV</button></div><OrderTable orders={orders} onStatus={(i,v)=>setOrders(old=>old.map((o,n)=>n===i?[o[0],o[1],o[2],v,o[4]]:o))}/></section>}
-  {side==="Customers"&&<section className="management"><h2>Customers</h2><p>No customer data yet.</p></section>}
+  {side==="Orders"&&<section className="recent"><div className="card-heading"><div><p>ORDER MANAGEMENT</p><h3>All orders</h3></div><button onClick={()=>downloadCSV(orders)}>Export CSV</button></div><OrderTable orders={orders} onStatus={updateOrderStatus}/></section>}
+  {side==="Customers"&&<section className="management"><h2>Customers</h2>{customerRows.length===0?<p>No customer data yet.</p>:<table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>{customerRows.map(customer=><tr key={customer.id}><td>{customer.name}</td><td>{customer.phone}</td><td>{customer.email}</td></tr>)}</tbody></table>}</section>}
   {side==="Coupons"&&<section className="management"><div className="management-head"><h2>Discount coupons</h2><button onClick={()=>setCoupons(c=>[["NEWCODE","10%","31 Mar 2027","Active"],...c])}>+ Add coupon</button></div><table><thead><tr><th>Code</th><th>Discount</th><th>Expiry</th><th>Status</th></tr></thead><tbody>{coupons.map((c,i)=><tr key={i}>{c.map(v=><td key={v}>{v}</td>)}</tr>)}</tbody></table></section>}
   {side==="Settings"&&<section className="settings-form"><h2>Website settings</h2><label>Contact email<input defaultValue="dreamdrape779@gmail.com"/></label><label>WhatsApp number<input defaultValue="+92 300 0000000"/></label><label>Instagram URL<input defaultValue="https://instagram.com/dreamdrape.pk"/></label><div className="form-row"><label>Delivery charges<input defaultValue="250"/></label><label>Free shipping threshold<input defaultValue="7500"/></label></div><button>Save settings</button></section>}
   </main>
