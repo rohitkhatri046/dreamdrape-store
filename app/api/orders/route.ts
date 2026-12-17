@@ -7,19 +7,15 @@ export async function POST(request: Request) {
   if(!url||!key) return NextResponse.json({error:"Supabase is not configured."},{status:500});
 
   const body=await request.json();
-  const orderNumber=`DD-${Date.now().toString().slice(-8)}`;
   const supabase=createClient(url,key);
-  const {data,error}=await supabase.from("orders").insert({
-    order_number:orderNumber,
-    status:"Pending",
-    payment_method:"Cash on Delivery",
-    total:Number(body.total||0),
-    address:String(body.address||""),
-    city:String(body.city||""),
-    postal_code:String(body.postal||""),
-    notes:String(body.notes||""),
-  }).select("order_number").single();
+  const {data,error}=await supabase.rpc("create_public_order",{
+    p_total:Number(body.total||0),
+    p_address:String(body.address||""),
+    p_city:String(body.city||""),
+    p_postal:String(body.postal||""),
+    p_notes:String(body.notes||""),
+  });
 
   if(error) return NextResponse.json({error:error.message},{status:500});
-  return NextResponse.json({id:data?.order_number||orderNumber},{status:201});
+  return NextResponse.json({id:String(data||`DD-${Date.now().toString().slice(-8)}`)},{status:201});
 }
