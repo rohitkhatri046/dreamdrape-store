@@ -29,11 +29,6 @@ async function validSession(cookie:string|undefined) {
 
 export async function proxy(request:NextRequest){
   const {pathname}=request.nextUrl;
-  if(pathname.startsWith("/admin")&&!pathname.startsWith("/admin/login")){
-    const session=await validSession(request.cookies.get("dreamdrape_session")?.value);
-    if(session?.role==="admin") return NextResponse.next();
-    const login=request.nextUrl.clone();login.pathname="/admin/login";login.searchParams.set("next",pathname);return NextResponse.redirect(login);
-  }
   if(pathname=== "/account"){
     const session=await validSession(request.cookies.get("dreamdrape_session")?.value);
     if(session) return NextResponse.next();
@@ -42,4 +37,4 @@ export async function proxy(request:NextRequest){
   return NextResponse.next();
 }
 
-export const config={matcher:["/admin/:path*","/account"]};
+export const config={matcher:["/account"]};

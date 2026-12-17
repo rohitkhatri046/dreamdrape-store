@@ -2,14 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { LayoutDashboard, Package, ShoppingCart, Users, TicketPercent, Settings, Search, Bell } from "lucide-react";
+import { supabase } from "../../lib/supabase";
 
 const initialOrders:string[][]=[];
 
 export default function Admin(){
  const [side,setSide]=useState("Overview");
+ const [authorized,setAuthorized]=useState(false);
  const [orders,setOrders]=useState(initialOrders);
  const [coupons,setCoupons]=useState<string[][]>([]);
  const nav: Array<[typeof LayoutDashboard,string]>=[[LayoutDashboard,"Overview"],[Package,"Products"],[ShoppingCart,"Orders"],[Users,"Customers"],[TicketPercent,"Coupons"],[Settings,"Settings"]];
+
+ useEffect(()=>{
+  const client=supabase;
+  if(!client){location.href="/admin/login";return;}
+  client.auth.getSession().then(async ({data})=>{
+   if(!data.session){location.href="/admin/login";return;}
+   const {data:admin}=await client.from("admin_users").select("role").eq("id",data.session.user.id).eq("role","admin").maybeSingle();
+   if(!admin){await client.auth.signOut();location.href="/admin/login";return;}
+   setAuthorized(true);
+  });
+ },[]);
+
+ if(!authorized) return <main className="login"><div className="auth-success"><h1>Checking administrator access...</h1></div></main>;
 
  const overview=<><section className="metrics">{[["Total revenue","Rs. 0","0%"],["Total orders","0","0%"],["Pending","0","No pending orders"],["Low stock","0","Inventory"]].map(x=><div key={x[0]}><p>{x[0]}</p><h2>{x[1]}</h2><small>{x[2]}</small></div>)}</section>
  <section className="analytics"><div className="chart-card"><div className="card-heading"><div><p>REVENUE</p><h3>Monthly sales</h3></div><select><option>Last 6 months</option></select></div><div className="chart"><div style={{height:"42%"}}/><div style={{height:"58%"}}/><div style={{height:"52%"}}/><div style={{height:"76%"}}/><div style={{height:"68%"}}/><div style={{height:"92%"}}/></div><div className="chart-labels"><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div></div>
@@ -47,16 +62,25 @@ function ProductManager(){
  const [creating,setCreating]=useState(false);
  const empty={id:"",name:"",category:"Clothing",price:0,stock:0,visible:true};
 
- async function load(){setLoading(true);const response=await fetch("/api/products?admin=1");setProducts(await response.json());setLoading(false)}
+ async function load(){
+  setLoading(true);
+  if(!supabase){setLoading(false);return;}
+  const {data,error}=await supabase.from("products").select("id,name,category_id,regular_price,stock,visible").order("created_at",{ascending:false});
+  if(error){alert(error.message);setLoading(false);return;}
+  setProducts((data||[]).map(p=>({id:p.id,name:p.name,category:"Clothing",price:Number(p.regular_price),stock:Number(p.stock),visible:Boolean(p.visible)})));
+  setLoading(false);
+ }
  useEffect(()=>{load()},[]);
 
  async function save(product:AdminProduct){
+  if(!supabase){alert("Supabase is not configured");return}
   const isNew=!product.id;
-  const response=await fetch(isNew?"/api/products":`/api/products/${product.id}`,{method:isNew?"POST":"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(product)});
-  if(!response.ok){alert("Unable to save product");return}
+  const payload={name:product.name,category_id:null,regular_price:product.price,sale_price:null,stock:product.stock,visible:product.visible};
+  const response=isNew?await supabase.from("products").insert(payload):await supabase.from("products").update(payload).eq("id",product.id);
+  if(response.error){alert(response.error.message);return}
   setEditing(null);setCreating(false);await load();
  }
- async function remove(id:string){if(!confirm("Delete this product?"))return;await fetch(`/api/products/${id}`,{method:"DELETE"});await load()}
+ async function remove(id:string){if(!confirm("Delete this product?"))return;if(!supabase)return;const {error}=await supabase.from("products").delete().eq("id",id);if(error){alert(error.message);return}await load()}
 
  return <section className="management">
   <div className="management-head"><h2>Product catalogue</h2><button onClick={()=>{setEditing(empty);setCreating(true)}}>+ Add product</button></div>
