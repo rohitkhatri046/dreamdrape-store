@@ -1,23 +1,25 @@
 import { NextResponse } from "next/server";
-import { readDatabase, writeDatabase, type LocalOrder } from "../../../lib/local-db";
-
-export async function GET() {
-  const database = await readDatabase();
-  return NextResponse.json(database.orders);
-}
+import { createClient } from "@supabase/supabase-js";
 
 export async function POST(request: Request) {
-  const body = await request.json() as Omit<LocalOrder, "id" | "createdAt">;
-  const database = await readDatabase();
-  const order: LocalOrder = {
-    id: `DD-${Date.now().toString().slice(-6)}`,
-    customer: String(body.customer || ""),
-    phone: String(body.phone || ""),
-    total: Number(body.total || 0),
-    status: "Pending",
-    createdAt: new Date().toISOString().slice(0, 10),
-  };
-  database.orders.push(order);
-  await writeDatabase(database);
-  return NextResponse.json(order, { status: 201 });
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if(!url||!key) return NextResponse.json({error:"Supabase is not configured."},{status:500});
+
+  const body=await request.json();
+  const orderNumber=`DD-${Date.now().toString().slice(-8)}`;
+  const supabase=createClient(url,key);
+  const {data,error}=await supabase.from("orders").insert({
+    order_number:orderNumber,
+    status:"Pending",
+    payment_method:"Cash on Delivery",
+    total:Number(body.total||0),
+    address:String(body.address||""),
+    city:String(body.city||""),
+    postal_code:String(body.postal||""),
+    notes:String(body.notes||""),
+  }).select("order_number").single();
+
+  if(error) return NextResponse.json({error:error.message},{status:500});
+  return NextResponse.json({id:data?.order_number||orderNumber},{status:201});
 }
