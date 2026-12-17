@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, ShoppingBag, SlidersHorizontal } from "lucide-react";
 
-type SupabaseProduct={id:string;name:string;slug:string;regular_price:number;sale_price:number|null;stock:number;visible:boolean};
+type SupabaseProduct={id:string;name:string;slug:string;regular_price:number;sale_price:number|null;stock:number;visible:boolean;image_url:string|null};
 
 export default function Shop() {
   const [category,setCategory]=useState("All");
@@ -12,7 +12,7 @@ export default function Shop() {
   const [products,setProducts]=useState<Array<[string,string,number,string,string]>>([]);
   useEffect(()=>{
    fetch("/api/supabase-products").then(r=>r.json()).then((rows:SupabaseProduct[]|{error:string})=>{
-    if(Array.isArray(rows)) setProducts(rows.map(p=>[p.name,"Clothing",Number(p.sale_price||p.regular_price),"","New"]));
+    if(Array.isArray(rows)) setProducts(rows.map(p=>[p.name,"Clothing",Number(p.sale_price||p.regular_price),p.image_url||"","New"]));
    }).catch(()=>setProducts([]));
   },[]);
   const filtered=useMemo(()=>{

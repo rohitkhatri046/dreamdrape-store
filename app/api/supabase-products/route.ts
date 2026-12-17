@@ -8,7 +8,7 @@ export async function GET() {
   const supabase = createClient(url, key);
   const { data, error } = await supabase
     .from("products")
-    .select("id,name,slug,description,regular_price,sale_price,stock,visible")
+    .select("id,name,slug,description,regular_price,sale_price,stock,visible,image_url")
     .eq("visible", true)
     .order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
