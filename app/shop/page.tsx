@@ -1,5 +1,7 @@
 import ShopClient from "./shop-client";
 
+export const instant = false;
+
 type ShopProduct = {
   id: string;
   name: string;
