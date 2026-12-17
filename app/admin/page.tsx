@@ -45,10 +45,13 @@ export default function Admin(){
 
  if(!authorized) return <main className="login"><div className="auth-success"><h1>Checking administrator access...</h1></div></main>;
 
- function updateOrderStatus(index:number,status:string){
+ async function updateOrderStatus(index:number,status:string){
   const orderNumber=orders[index]?.[0];
   setOrders(old=>old.map((order,i)=>i===index?[order[0],order[1],order[2],status,order[4]]:order));
-  if(supabase&&orderNumber) supabase.from("orders").update({status}).eq("order_number",orderNumber);
+  if(supabase&&orderNumber){
+   const {error}=await supabase.from("orders").update({status}).eq("order_number",orderNumber);
+   if(error) alert(error.message);
+  }
  }
 
  const overview=<><section className="metrics">{[["Total revenue","Rs. "+totalRevenue.toLocaleString("en-PK"),orders.length?"Live":"0%"],["Total orders",String(orders.length),orders.length?"Live":"0%"],["Pending",String(pendingOrders),"Needs attention"],["Low stock",String(lowStock.length),"Threshold: "+LOW_STOCK_THRESHOLD+" or fewer"]].map(x=><div key={x[0]}><p>{x[0]}</p><h2>{x[1]}</h2><small>{x[2]}</small></div>)}</section>
