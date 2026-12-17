@@ -1,9 +1,15 @@
-"use client";
-import { useState } from "react";
+import ProductDetailClient from "./product-detail-client";
 
-export default function Product(){
- const [qty,setQty]=useState(1);
- const [size,setSize]=useState("M");
- return <main><header className="shop-nav"><a className="wordmark" href="/">DREAMDRAPE<span>PK</span></a><nav><a href="/shop">Continue shopping</a></nav><a href="/cart">Bag</a></header><section className="product-detail"><div className="gallery"><img src="https://images.unsplash.com/photo-1583391733981-849bda1d9f70?auto=format&fit=crop&w=1000&q=90" alt="Noor Embroidered Kurta"/><img src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=1000&q=90" alt="Kurta detail"/></div><div className="product-buy"><p>Clothing · New arrival</p><h1>Noor Embroidered Kurta</h1><div className="price">Rs. 4,850 <del>Rs. 6,200</del></div><p className="description">A graceful embroidered kurta designed for effortless celebrations. Crafted for comfort with considered details and an elegant silhouette.</p><div className="option-title">Size</div><div className="sizes">{["S","M","L","XL"].map(s=><button className={size===s?"selected":""} onClick={()=>setSize(s)} key={s}>{s}</button>)}</div><div className="option-title">Quantity</div><div className="qty"><button onClick={()=>setQty(Math.max(1,qty-1))}>−</button><span>{qty}</span><button onClick={()=>setQty(qty+1)}>+</button></div><div className="buy-actions"><a href="/cart">Add to bag</a><a href="/checkout" className="buy-now">Buy now</a></div><small>In stock · 12 pieces available</small></div></section>
- <section className="demo-reviews"><p>DEMO REVIEWS · SAMPLE CONTENT</p><h2>Customer impressions</h2><article><div>★★★★★</div><blockquote>“Beautiful fabric and an elegant finish.”</blockquote><strong>Demo customer · Sample review</strong></article><article><div>★★★★★</div><blockquote>“The details feel carefully considered.”</blockquote><strong>Demo customer · Sample review</strong></article></section></main>
+export const instant = false;
+
+export default async function Product({params}:{params:Promise<{slug:string}>}) {
+ const {slug}=await params;
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ let product=null;
+ if(url&&key){
+  const response=await fetch(`${url}/rest/v1/products?select=id,name,description,regular_price,sale_price,stock,image_url,visible&or=(id.eq.${slug},slug.eq.${slug})&limit=1`,{cache:"no-store",headers:{apikey:key,Authorization:`Bearer ${key}`}});
+  if(response.ok){const rows=await response.json();product=rows[0]||null}
+ }
+ return <ProductDetailClient product={product} />;
 }
