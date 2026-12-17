@@ -1,0 +1,1 @@
+export default function Contact(){return <main className="simple-page"><h1>We're here to help.</h1><p>dreamdrape779@gmail.com · Pakistan</p><form className="contact-form"><input required placeholder="Name"/><input required type="email" placeholder="Email"/><textarea required placeholder="How can we help?"/><button>Send message</button></form></main>}
