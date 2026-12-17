@@ -9,6 +9,12 @@ create table if not exists order_items (id uuid primary key default gen_random_u
 create table if not exists coupons (id uuid primary key default gen_random_uuid(), code text unique not null, type text check(type in ('percentage','fixed')), amount numeric not null, expiry_date date, usage_limit integer, used_count integer default 0, active boolean default true);
 create table if not exists website_settings (id integer primary key default 1, logo_url text, contact_email text, whatsapp text, instagram text, delivery_charges numeric default 250, free_shipping_threshold numeric default 7500, return_policy text);
 
+alter table public.products add column if not exists image_url text;
+
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do update set public = true;
+
 alter table admin_users enable row level security;
 alter table products enable row level security;
 alter table categories enable row level security;
@@ -26,3 +32,16 @@ create policy "customers create orders" on orders for insert with check (true);
 create policy "customers create order items" on order_items for insert with check (true);
 create policy "admins read all orders" on orders for select using (exists (select 1 from admin_users where id=auth.uid()));
 create policy "admins manage order items" on order_items for all using (exists (select 1 from admin_users where id=auth.uid()));
+
+drop policy if exists "public read product images" on storage.objects;
+create policy "public read product images" on storage.objects for select using (bucket_id = 'product-images');
+drop policy if exists "admins upload product images" on storage.objects;
+create policy "admins upload product images" on storage.objects for insert to authenticated
+with check (bucket_id = 'product-images' and exists (select 1 from public.admin_users where id = auth.uid() and role = 'admin'));
+drop policy if exists "admins update product images" on storage.objects;
+create policy "admins update product images" on storage.objects for update to authenticated
+using (bucket_id = 'product-images' and exists (select 1 from public.admin_users where id = auth.uid() and role = 'admin'))
+with check (bucket_id = 'product-images' and exists (select 1 from public.admin_users where id = auth.uid() and role = 'admin'));
+drop policy if exists "admins delete product images" on storage.objects;
+create policy "admins delete product images" on storage.objects for delete to authenticated
+using (bucket_id = 'product-images' and exists (select 1 from public.admin_users where id = auth.uid() and role = 'admin'));
