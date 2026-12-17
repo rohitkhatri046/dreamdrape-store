@@ -53,21 +53,21 @@ function OrderTable({orders,onStatus}:{orders:string[][];onStatus:(i:number,stat
  return <table><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th></tr></thead><tbody>{orders.map((o,i)=><tr key={o[0]}>{o.map((v,n)=>n===3?<td key={n}><select value={v} onChange={e=>onStatus(i,e.target.value)} className={"status-select "+v.toLowerCase()}>{["Pending","Confirmed","Processing","Shipped","Delivered","Cancelled"].map(s=><option key={s}>{s}</option>)}</select></td>:<td key={n}>{v}</td>)}</tr>)}</tbody></table>
 }
 
-type AdminProduct={id:string;name:string;category:string;price:number;stock:number;visible:boolean;imageUrl:string};
+type AdminProduct={id:string;name:string;category:string;price:number;stock:number;visible:boolean;imageUrl:string;description:string};
 
 function ProductManager(){
  const [products,setProducts]=useState<AdminProduct[]>([]);
  const [loading,setLoading]=useState(true);
  const [editing,setEditing]=useState<AdminProduct|null>(null);
  const [creating,setCreating]=useState(false);
- const empty={id:"",name:"",category:"Clothing",price:0,stock:0,visible:true,imageUrl:""};
+ const empty={id:"",name:"",category:"Clothing",price:0,stock:0,visible:true,imageUrl:"",description:""};
 
  async function load(){
   setLoading(true);
   if(!supabase){setLoading(false);return;}
-  const {data,error}=await supabase.from("products").select("id,name,category_id,regular_price,stock,visible,image_url").order("created_at",{ascending:false});
+  const {data,error}=await supabase.from("products").select("id,name,description,category_id,regular_price,stock,visible,image_url").order("created_at",{ascending:false});
   if(error){alert(error.message);setLoading(false);return;}
-  setProducts((data||[]).map(p=>({id:p.id,name:p.name,category:"Clothing",price:Number(p.regular_price),stock:Number(p.stock),visible:Boolean(p.visible),imageUrl:String(p.image_url||"")})));
+  setProducts((data||[]).map(p=>({id:p.id,name:p.name,description:String(p.description||""),category:"Clothing",price:Number(p.regular_price),stock:Number(p.stock),visible:Boolean(p.visible),imageUrl:String(p.image_url||"")})));
   setLoading(false);
  }
  useEffect(()=>{load()},[]);
@@ -75,7 +75,7 @@ function ProductManager(){
  async function save(product:AdminProduct){
   if(!supabase){alert("Supabase is not configured");return}
   const isNew=!product.id;
-  const payload={name:product.name,category_id:null,regular_price:product.price,sale_price:null,stock:product.stock,visible:product.visible,image_url:product.imageUrl||null};
+  const payload={name:product.name,description:product.description,category_id:null,regular_price:product.price,sale_price:null,stock:product.stock,visible:product.visible,image_url:product.imageUrl||null};
   const response=isNew?await supabase.from("products").insert(payload):await supabase.from("products").update(payload).eq("id",product.id);
   if(response.error){alert(response.error.message);return}
   setEditing(null);setCreating(false);await load();
@@ -103,5 +103,5 @@ function ProductForm({product,isNew,onSave,onCancel}:{product:AdminProduct;isNew
   setDraft({...draft,imageUrl:data.publicUrl});
   setUploading(false);
  }
- return <div className="product-form"><h3>{isNew?"Add product":"Edit product"}</h3><div className="product-form-grid"><label>Name<input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>Category<select value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}><option>Clothing</option><option>Bags</option><option>Accessories</option></select></label><label>Price<input type="number" value={draft.price} onChange={e=>setDraft({...draft,price:Number(e.target.value)})}/></label><label>Stock<input type="number" value={draft.stock} onChange={e=>setDraft({...draft,stock:Number(e.target.value)})}/></label></div><label className="image-upload">Product image<input type="file" accept="image/*" onChange={e=>uploadImage(e.target.files?.[0])}/>{uploading&&<small>Uploading...</small>}</label>{draft.imageUrl&&<img className="product-preview" src={draft.imageUrl} alt="Product preview"/>}<label className="visible-check"><input type="checkbox" checked={draft.visible} onChange={e=>setDraft({...draft,visible:e.target.checked})}/> Visible on website</label><div className="product-form-actions"><button onClick={onCancel}>Cancel</button><button className="save" onClick={()=>onSave(draft)} disabled={!draft.name.trim()||uploading}>Save product</button></div></div>
+ return <div className="product-form"><h3>{isNew?"Add product":"Edit product"}</h3><div className="product-form-grid"><label>Name<input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>Category<select value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}><option>Clothing</option><option>Bags</option><option>Accessories</option></select></label><label>Price<input type="number" value={draft.price} onChange={e=>setDraft({...draft,price:Number(e.target.value)})}/></label><label>Stock<input type="number" value={draft.stock} onChange={e=>setDraft({...draft,stock:Number(e.target.value)})}/></label></div><label className="product-description">Product details<textarea rows={5} value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})} placeholder="Fabric, size, dimensions, care instructions, and other details"/></label><label className="image-upload">Product image<input type="file" accept="image/*" onChange={e=>uploadImage(e.target.files?.[0])}/>{uploading&&<small>Uploading...</small>}</label>{draft.imageUrl&&<img className="product-preview" src={draft.imageUrl} alt="Product preview"/>}<label className="visible-check"><input type="checkbox" checked={draft.visible} onChange={e=>setDraft({...draft,visible:e.target.checked})}/> Visible on website</label><div className="product-form-actions"><button onClick={onCancel}>Cancel</button><button className="save" onClick={()=>onSave(draft)} disabled={!draft.name.trim()||uploading}>Save product</button></div></div>
 }
