@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ShoppingBag, SlidersHorizontal } from "lucide-react";
 
-const products: Array<[string,string,number,string,string]> = [];
+type SupabaseProduct={id:string;name:string;slug:string;regular_price:number;sale_price:number|null;stock:number;visible:boolean};
 
 export default function Shop() {
   const [category,setCategory]=useState("All");
   const [query,setQuery]=useState("");
   const [sort,setSort]=useState("newest");
+  const [products,setProducts]=useState<Array<[string,string,number,string,string]>>([]);
+  useEffect(()=>{
+   fetch("/api/supabase-products").then(r=>r.json()).then((rows:SupabaseProduct[]|{error:string})=>{
+    if(Array.isArray(rows)) setProducts(rows.map(p=>[p.name,"Clothing",Number(p.sale_price||p.regular_price),"","New"]));
+   }).catch(()=>setProducts([]));
+  },[]);
   const filtered=useMemo(()=>{
     let list=products.filter(p=>(category==="All"||p[1]===category)&&String(p[0]).toLowerCase().includes(query.toLowerCase()));
     if(sort==="low") list=[...list].sort((a,b)=>Number(a[2])-Number(b[2]));
